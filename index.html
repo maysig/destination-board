@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Destination Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column, search panel on top, destinations below styled like ATC flight strips. */
+:root {
+  --bg: #e8ecf1;
+  --surface: #f6f8fb;
+  --ink: #0d1a2c;
+  --ink2: #4a5b72;
+  --line: #c6d0dc;
+  --cell: #dde4ec;
+  --accent: #1456c8;
+  --on: #0b8a4d;
+  --onbg: #d3efe0;
+  --warn: #a8630a;
+  --warnbg: #f8e8c9;
+  --strip: #f4edc4;
+  --stripline: #d9cf98;
+  --font-head: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b121c; --surface: #131d2a; --ink: #e5ecf5; --ink2: #93a4ba; --line: #2a3a4f;
+    --cell: #1f2d3e; --accent: #7aa8ff; --on: #3dd68c; --onbg: #12382a; --warn: #f0b255;
+    --warnbg: #3a2b10; --strip: #2d2a19; --stripline: #4b4627; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b121c; --surface: #131d2a; --ink: #e5ecf5; --ink2: #93a4ba; --line: #2a3a4f;
+  --cell: #1f2d3e; --accent: #7aa8ff; --on: #3dd68c; --onbg: #12382a; --warn: #f0b255;
+  --warnbg: #3a2b10; --strip: #2d2a19; --stripline: #4b4627; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 var(--font-body);
+  -webkit-text-size-adjust: 100%;
+}
+.wrap {
+  max-width: 760px; margin: 0 auto;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 {
+  margin: 0; font: 700 clamp(34px, 9vw, 46px)/1 var(--font-head);
+  letter-spacing: .03em; text-transform: uppercase;
+}
+.lede { margin: 6px 0 0; color: var(--ink2); max-width: 46ch; }
+.top { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; }
+.top > div { min-width: 0; flex: 1 1 280px; }
+.live {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px;
+  font: 500 12.5px var(--font-mono); cursor: pointer;
+}
+.live:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink2); }
+.live.ok .dot { background: var(--on); animation: pulse 2.4s ease-in-out infinite; }
+.live.bad .dot { background: var(--warn); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .live.ok .dot { animation: none; } }
+
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 16px; display: grid; gap: 16px;
+}
+.field { min-width: 0; }
+.lab, .field > label, .lab-row label {
+  display: block; margin-bottom: 6px; color: var(--ink2);
+  font: 500 11px var(--font-mono); letter-spacing: .09em; text-transform: uppercase;
+}
+.lab-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lab-row label { margin-bottom: 0; }
+output { font: 700 28px/1 var(--font-head); letter-spacing: .02em; }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+
+.combo { position: relative; }
+input[type="text"] {
+  width: 100%; padding: 10px 12px; font: 500 18px var(--font-mono); letter-spacing: .04em;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px;
+  text-transform: uppercase;
+}
+input[type="text"]::placeholder { text-transform: none; letter-spacing: 0; font: 400 15px var(--font-body); color: var(--ink2); }
+.sugg {
+  position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .18);
+}
+.sugg li { padding: 8px 10px; border-radius: 4px; cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
+.sugg li:hover, .sugg li[aria-selected="true"] { background: var(--bg); }
+.sugg b { font: 500 14px var(--font-mono); min-width: 3.4em; }
+.sugg span { min-width: 0; overflow-wrap: anywhere; color: var(--ink2); font-size: 13.5px; }
+.hint { margin: 8px 0 0; color: var(--ink2); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+
+input[type="range"] { width: 100%; margin: 10px 0 12px; accent-color: var(--accent); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--bg); }
+.seg button {
+  padding: 7px 12px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink);
+  font: 500 13.5px var(--font-body); cursor: pointer;
+}
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.checks { display: grid; gap: 8px; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+
+.banner { margin-top: 14px; padding: 10px 12px; border-radius: 4px; background: var(--warnbg); color: var(--warn); font-size: 14px; border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+.summary { margin: 22px 0 10px; color: var(--ink2); font: 500 12.5px var(--font-mono); letter-spacing: .03em; }
+.summary b { color: var(--ink); }
+#results { display: grid; gap: 12px; }
+.empty { padding: 22px 16px; border: 1px dashed var(--line); border-radius: 6px; color: var(--ink2); }
+.empty button { margin-top: 10px; }
+.btn { padding: 9px 14px; background: var(--ink); color: var(--bg); border: 0; border-radius: 4px; font: 500 14px var(--font-body); cursor: pointer; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.card-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.code { background: var(--ink); color: var(--bg); padding: 6px 9px; border-radius: 3px; font: 500 20px/1 var(--font-mono); letter-spacing: .06em; }
+.nm { font-weight: 600; overflow-wrap: anywhere; }
+.sub { color: var(--ink2); font-size: 13.5px; overflow-wrap: anywhere; }
+.dur { text-align: right; line-height: 1; }
+.dur b { display: block; font: 700 34px/1 var(--font-head); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.dur span { font: 400 11px var(--font-mono); color: var(--ink2); letter-spacing: .05em; text-transform: uppercase; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 8px; border-radius: 3px; font: 400 12.5px var(--font-mono); border: 1px solid var(--line); }
+.chip b { font-weight: 500; }
+.chip.on { background: var(--onbg); color: var(--on); border-color: color-mix(in srgb, var(--on) 45%, transparent); }
+.chip.off { color: var(--ink2); }
+.chip.atis { color: var(--ink2); }
+.when { margin: 0; font-size: 14px; }
+.when b { font: 700 20px/1 var(--font-head); letter-spacing: .02em; }
+.mut { color: var(--ink2); }
+
+.cells { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+.cell { height: 22px; border-radius: 2px; background: color-mix(in srgb, var(--on) calc(var(--p, 0) * 100%), var(--cell)); }
+.cell.nd { background: repeating-linear-gradient(135deg, var(--cell) 0 3px, transparent 3px 6px); }
+.cell.now { outline: 2px solid var(--ink); outline-offset: 1px; }
+.axis { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; margin-top: 3px; font: 400 10.5px var(--font-mono); color: var(--ink2); }
+.axis span { grid-column: span 6; }
+.cap { margin: 6px 0 0; font-size: 13.5px; }
+
+.strips h4 { margin: 0 0 6px; font: 500 11px var(--font-mono); letter-spacing: .09em; text-transform: uppercase; color: var(--ink2); }
+.strip {
+  display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: baseline;
+  padding: 7px 10px; background: var(--strip); border: 1px solid var(--stripline); border-bottom-width: 0;
+}
+.strip:last-child, details .strip:last-child { border-bottom-width: 1px; }
+.strip .fn { font: 500 15px var(--font-mono); letter-spacing: .03em; }
+.strip .al { min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+.strip .al i { font: 400 12px var(--font-mono); color: var(--ink2); font-style: normal; margin-left: 4px; }
+.strip .mn { font: 500 14px var(--font-mono); font-variant-numeric: tabular-nums; }
+.strip .nn { font: 400 12px var(--font-mono); color: var(--ink2); text-align: right; }
+.strip.lv { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+details summary { cursor: pointer; padding: 6px 2px; color: var(--accent); font-size: 13.5px; }
+details[open] summary { margin-bottom: 0; }
+.more { margin-top: 14px; text-align: center; }
+.foot { margin-top: 28px; color: var(--ink2); font-size: 13px; display: grid; gap: 6px; }
+.foot p { margin: 0; }
+@media (max-width: 420px) {
+  .strip { grid-template-columns: 4.8rem minmax(0, 1fr) auto; }
+  .strip .nn { grid-column: 2 / -1; text-align: left; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Destination Board</h1>
+      <p class="lede">Destinations from your departure airport by flight time, with live and typical ATC coverage on VATSIM.</p>
+    </div>
+    <button id="refresh" class="live" type="button" title="Refresh VATSIM data"><span class="dot"></span><span id="liveText">Loading…</span></button>
+  </header>
+
+  <section class="panel" aria-label="Search">
+    <div class="field">
+      <label for="dep">Departure airport</label>
+      <div class="combo">
+        <input id="dep" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EFHK, HEL or Helsinki" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+        <ul id="sugg" class="sugg" role="listbox" hidden></ul>
+      </div>
+      <div id="depInfo" class="hint"></div>
+    </div>
+
+    <div class="field">
+      <div class="lab-row"><label for="dur">Flight time</label><output id="durOut" for="dur"></output></div>
+      <input id="dur" type="range" min="30" max="300" step="5">
+      <div class="seg" id="tolSeg" role="group" aria-label="Allowed deviation"></div>
+    </div>
+
+    <div class="row2">
+      <div class="field"><span class="lab">Destinations</span><div class="seg" id="modeSeg" role="group" aria-label="Destination source"></div></div>
+      <div class="field" id="profileField"><span class="lab">Aircraft (estimate)</span><div class="seg" id="profileSeg" role="group" aria-label="Aircraft type"></div></div>
+      <div class="field"><span class="lab">ATC level</span><div class="seg" id="levelSeg" role="group" aria-label="ATC level"></div></div>
+      <div class="field"><span class="lab">History</span><div class="seg" id="daySeg" role="group" aria-label="History days"></div></div>
+    </div>
+
+    <div class="checks">
+      <label class="check"><input type="checkbox" id="onlyNow"><span>Only airports with ATC online now</span></label>
+      <label class="check"><input type="checkbox" id="onlyLikely"><span>Only airports likely to have ATC when I arrive (50% or more)</span></label>
+    </div>
+  </section>
+
+  <div id="banners"></div>
+  <p id="summary" class="summary" aria-live="polite"></p>
+  <main id="results"></main>
+  <footer id="foot" class="foot"></footer>
+</div>
+
+<script src="lib.js"></script>
+<script>
+(function () {
+  'use strict';
+  var PL = window.PL;
+  var FEED_URL = 'https://data.vatsim.net/v3/vatsim-data.json';
+  var STORE_KEY = 'destination-board-v1';
+  var PAGE = 40;
+
+  var S = { dep: 'EFHK', target: 120, tol: 20, profile: 'jet', mode: 'real', level: 'any', day: 'all', onlyNow: false, onlyLikely: false, shown: PAGE };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(STORE_KEY) || '{}'), { shown: PAGE }); } catch (e) {}
+  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+
+  var D = { airports: new Map(), list: [], airlines: {}, stats: null, flights: null, ctrl: {}, live: {}, feed: { ok: null, at: null, pilots: 0, controllers: 0 }, ready: false };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var regionNames = null;
+  try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+  function country(cc) { try { return (regionNames && regionNames.of(cc)) || cc; } catch (e) { return cc; } }
+  function hhmm(d) { return PL.pad2(d.getHours()) + ':' + PL.pad2(d.getMinutes()); }
+  function offsetMin() { return -new Date().getTimezoneOffset(); }
+  function tzLabel() { var o = offsetMin() / 60; return 'UTC' + (o >= 0 ? '+' : '−') + Math.abs(o); }
+  function todayWd() { return (new Date().getDay() + 6) % 7; }
+
+  /* ---------- data loading ---------- */
+
+  function dataBase() {
+    var q = new URLSearchParams(location.search).get('data');
+    if (q) return q.replace(/\/?$/, '/');
+    var m = /^([^.]+)\.github\.io$/.exec(location.hostname);
+    if (m) {
+      var repo = location.pathname.split('/')[1];
+      if (repo) return 'https://raw.githubusercontent.com/' + m[1] + '/' + repo + '/data/';
+    }
+    return '';
+  }
+  function getJson(urls) {
+    return urls.reduce(function (p, u) {
+      return p.then(function (got) {
+        if (got) return got;
+        return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      });
+    }, Promise.resolve(null));
+  }
+
+  function loadFeed() {
+    var ctl = new AbortController();
+    var t = setTimeout(function () { ctl.abort(); }, 15000);
+    return fetch(FEED_URL, { signal: ctl.signal, cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (feed) {
+        D.ctrl = PL.parseLiveControllers(feed);
+        D.live = PL.parseLiveFlights(feed);
+        var sum = PL.feedSummary(feed);
+        D.feed = { ok: true, at: new Date(), pilots: sum.pilots, controllers: sum.controllers };
+      })
+      .catch(function () { D.feed.ok = false; })
+      .then(function () { clearTimeout(t); renderLive(); render(); });
+  }
+
+  function renderLive() {
+    var b = $('refresh'), f = D.feed;
+    b.className = 'live ' + (f.ok === true ? 'ok' : f.ok === false ? 'bad' : '');
+    $('liveText').textContent = f.ok === true
+      ? f.pilots.toLocaleString('en') + ' pilots · ' + f.controllers + ' ATC · ' + hhmm(f.at)
+      : f.ok === false ? 'VATSIM not responding' : 'Loading…';
+  }
+
+  /* ---------- controls ---------- */
+
+  var paints = [];
+  function repaintAll() { paints.forEach(function (p) { p(); }); }
+  function mountSeg(id, opts, key, after) {
+    var el = $(id);
+    el.innerHTML = opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('');
+    function paint() {
+      Array.prototype.forEach.call(el.children, function (b) { b.setAttribute('aria-pressed', String(String(S[key]) === b.dataset.v)); });
+    }
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      S[key] = typeof S[key] === 'number' ? Number(b.dataset.v) : b.dataset.v;
+      S.shown = PAGE; save(); paint(); if (after) after(); render();
+    });
+    paints.push(paint);
+    paint();
+  }
+
+  function setDep(icao) {
+    S.dep = icao; S.shown = PAGE; save();
+    $('dep').value = icao; hideSugg(); render();
+  }
+
+  var suggItems = [], suggIdx = -1;
+  function hideSugg() { $('sugg').hidden = true; $('dep').setAttribute('aria-expanded', 'false'); suggIdx = -1; }
+  function showSugg(q) {
+    suggItems = PL.searchAirports(D.list, q, 8);
+    var ul = $('sugg');
+    if (!suggItems.length) { hideSugg(); return; }
+    ul.innerHTML = suggItems.map(function (a, i) {
+      return '<li role="option" data-i="' + i + '"><b>' + esc(a[0]) + '</b><span>' + esc(a[1]) + (a[2] ? ' · ' + esc(a[2]) : '') + ' · ' + esc(country(a[3])) + '</span></li>';
+    }).join('');
+    ul.hidden = false; $('dep').setAttribute('aria-expanded', 'true'); suggIdx = -1;
+  }
+  function markSugg() {
+    Array.prototype.forEach.call($('sugg').children, function (li, i) { li.setAttribute('aria-selected', String(i === suggIdx)); });
+  }
+
+  function wire() {
+    var dep = $('dep');
+    dep.addEventListener('input', function () { var v = dep.value.trim(); if (v) showSugg(v); else hideSugg(); });
+    dep.addEventListener('focus', function () { dep.select(); });
+    dep.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); suggIdx = Math.min(suggItems.length - 1, suggIdx + 1); markSugg(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); suggIdx = Math.max(0, suggIdx - 1); markSugg(); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        var pick = suggItems[suggIdx >= 0 ? suggIdx : 0];
+        if (pick) setDep(pick[0]);
+      } else if (e.key === 'Escape') hideSugg();
+    });
+    dep.addEventListener('blur', function () {
+      setTimeout(function () {
+        hideSugg();
+        var v = dep.value.trim().toUpperCase();
+        if (v !== S.dep && D.airports.has(v)) setDep(v); else dep.value = S.dep;
+      }, 150);
+    });
+    $('sugg').addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      var li = e.target.closest('li'); if (li) setDep(suggItems[+li.dataset.i][0]);
+    });
+    $('sugg').addEventListener('touchstart', function (e) {
+      var li = e.target.closest('li'); if (li) { e.preventDefault(); setDep(suggItems[+li.dataset.i][0]); }
+    }, { passive: false });
+
+    var dur = $('dur'), timer = null;
+    dur.value = S.target;
+    function showDur() { $('durOut').textContent = PL.fmtDur(S.target) + ' h'; }
+    dur.addEventListener('input', function () {
+      S.target = Number(dur.value); S.shown = PAGE; showDur(); save();
+      clearTimeout(timer); timer = setTimeout(render, 60);
+    });
+    showDur();
+
+    mountSeg('tolSeg', [[10, '±10 min'], [20, '±20 min'], [30, '±30 min']], 'tol');
+    mountSeg('modeSeg', [['real', 'Real routes'], ['all', 'All airports']], 'mode');
+    mountSeg('profileSeg', [['jet', 'Jet'], ['turbo', 'Turboprop'], ['ga', 'Light']], 'profile');
+    mountSeg('levelSeg', [['any', 'Any ATC'], ['twr', 'Tower or approach']], 'level');
+    mountSeg('daySeg', [['all', 'All days'], ['today', 'Same weekday only']], 'day');
+
+    ['onlyNow', 'onlyLikely'].forEach(function (id) {
+      $(id).checked = !!S[id];
+      $(id).addEventListener('change', function () { S[id] = $(id).checked; S.shown = PAGE; save(); render(); });
+    });
+    $('refresh').addEventListener('click', function () { D.feed.ok = null; renderLive(); loadFeed(); });
+    $('results').addEventListener('click', function (e) {
+      if (e.target.id === 'more') { S.shown += PAGE; render(); }
+      if (e.target.id === 'goAll') { S.mode = 'all'; save(); repaintAll(); render(); }
+    });
+    dep.value = S.dep;
+  }
+
+  /* ---------- rendering ---------- */
+
+  var probCache = {};
+  function probsFor(icao, wd) {
+    var kind = S.level === 'twr' ? 'twr' : 'any';
+    var key = icao + '|' + kind + '|' + wd + '|' + offsetMin();
+    return probCache[key] || (probCache[key] = PL.hourProbs(D.stats, icao, kind, wd, offsetMin()));
+  }
+  function atcNow(icao) {
+    var e = D.ctrl[icao];
+    return !!e && (S.level === 'twr' ? e.twr : e.any);
+  }
+
+  function atcChips(e) {
+    if (!e || (!e.positions.length && !e.atis)) return '<span class="chip off">ATC offline</span>';
+    var h = e.positions.length ? '' : '<span class="chip off">ATC offline</span>';
+    e.positions.forEach(function (p) {
+      var since = p.since ? ' · since ' + hhmm(new Date(p.since)) : '';
+      h += '<span class="chip on" title="' + esc(p.callsign + since) + '"><b>' + esc(p.pos) + '</b> ' + esc(p.freq) + '</span>';
+    });
+    if (e.atis) h += '<span class="chip atis" title="' + esc(e.atis.callsign) + '"><b>ATIS</b> ' + esc(e.atis.freq) + '</span>';
+    return h;
+  }
+
+  function hoursHtml(icao) {
+    if (!D.stats) return '<p class="cap mut">ATC history not loaded yet.</p>';
+    var wd = S.day === 'today' ? todayWd() : null;
+    var probs = probsFor(icao, wd);
+    var nowH = new Date().getHours();
+    var cells = probs.map(function (c, h) {
+      var cls = 'cell' + (c.p == null ? ' nd' : '') + (h === nowH ? ' now' : '');
+      var title = PL.pad2(h) + ':00' + (c.p == null ? ' · no data' : ' · ' + Math.round(c.p * 100) + '%');
+      return '<i class="' + cls + '" style="--p:' + (c.p == null ? 0 : c.p.toFixed(2)) + '" title="' + title + '"></i>';
+    }).join('');
+    var cap;
+    if (!PL.enoughData(probs)) cap = '<span class="mut">History is still being collected, so the pattern is not reliable yet.</span>';
+    else {
+      var r = PL.hourRanges(probs, 0.5);
+      cap = r.length
+        ? 'Usually staffed: <b>' + r.map(PL.fmtRange).join(', ') + '</b> <span class="mut">(' + tzLabel() + ', ' + (S.day === 'today' ? 'same weekday' : 'all days') + ')</span>'
+        : '<span class="mut">Usually no ATC (unstaffed more than half of the time).</span>';
+    }
+    return '<div><div class="cells" role="img" aria-label="ATC probability by hour">' + cells + '</div>' +
+      '<div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span></div>' +
+      '<p class="cap">' + cap + '</p></div>';
+  }
+
+  function arrivalHtml(c) {
+    var arr = new Date(Date.now() + c.minutes * 60000);
+    var t = hhmm(arr);
+    if (!D.stats) return '<p class="when mut">Arrival around ' + t + '.</p>';
+    var wd = S.day === 'today' ? (arr.getDay() + 6) % 7 : null;
+    var probs = probsFor(c.icao, wd);
+    var p = probs[arr.getHours()];
+    if (p.p == null || !PL.enoughData(probs)) return '<p class="when mut">If you leave now, you arrive around ' + t + '. Not enough ATC history yet.</p>';
+    return '<p class="when">If you leave now, you arrive around <b>' + t + '</b>. ATC probability then: <b>' + Math.round(p.p * 100) + '%</b></p>';
+  }
+
+  function stripReal(r) {
+    var days = (D.flights && D.flights.days) || 0;
+    return '<div class="strip"><span class="fn">' + esc(r.fn) + '</span><span class="al">' + esc(r.al || '') + '<i>' + esc(r.cs) + '</i></span>' +
+      '<span class="mn">' + PL.fmtDur(r.min) + '</span><span class="nn">' + r.n + '/' + days + ' days</span></div>';
+  }
+  var STATUS = { prefile: 'prefiled', ground: 'on ground', air: 'airborne' };
+  function stripLive(f) {
+    return '<div class="strip lv"><span class="fn">' + esc(f.cs) + '</span><span class="al">' + esc(f.ac || '') + '</span>' +
+      '<span class="mn">' + (f.enroute ? PL.fmtDur(f.enroute) : '–') + '</span><span class="nn">' + STATUS[f.status] + '</span></div>';
+  }
+  function stripList(items, render, limit) {
+    var h = items.slice(0, limit).map(render).join('');
+    if (items.length > limit) h += '<details><summary>+' + (items.length - limit) + ' more</summary>' + items.slice(limit).map(render).join('') + '</details>';
+    return h;
+  }
+
+  function flightsHtml(c) {
+    var h = '';
+    if (c.real.length) {
+      var real = c.real.slice().sort(function (a, b) { return b.n - a.n || a.cs.localeCompare(b.cs); });
+      h += '<div class="strips"><h4>Real flights · time in the air</h4>' + stripList(real, stripReal, 3) + '</div>';
+    }
+    if (c.live.length) {
+      var order = { prefile: 0, ground: 1, air: 2 };
+      var live = c.live.slice().sort(function (a, b) { return order[a.status] - order[b.status]; });
+      h += '<div class="strips"><h4>On VATSIM now</h4>' + stripList(live, stripLive, 3) + '</div>';
+    }
+    return h;
+  }
+
+  var BASIS = { real: 'real', filed: 'filed plan', est: 'estimate' };
+  function cardHtml(c) {
+    var a = c.airport;
+    return '<article class="card"><header class="card-h"><div class="code">' + esc(a[0]) + '</div>' +
+      '<div><div class="nm">' + esc(a[1]) + '</div><div class="sub">' + esc(a[2] || '') + (a[2] ? ' · ' : '') + esc(country(a[3])) + ' · ' + c.km.toLocaleString('en') + ' km</div></div>' +
+      '<div class="dur"><b>' + PL.fmtDur(c.minutes) + '</b><span>' + BASIS[c.basis] + '</span></div></header>' +
+      '<div class="chips">' + atcChips(D.ctrl[c.icao]) + '</div>' +
+      arrivalHtml(c) + hoursHtml(c.icao) + flightsHtml(c) + '</article>';
+  }
+
+  function arrivalP(c) {
+    if (!D.stats) return null;
+    var arr = new Date(Date.now() + c.minutes * 60000);
+    var wd = S.day === 'today' ? (arr.getDay() + 6) % 7 : null;
+    var probs = probsFor(c.icao, wd);
+    return PL.enoughData(probs) ? probs[arr.getHours()].p : null;
+  }
+
+  function render() {
+    if (!D.ready) return;
+    var dep = D.airports.get(S.dep);
+    var info = $('depInfo');
+    if (!dep) {
+      info.textContent = 'Airport ' + S.dep + ' not found.';
+      $('results').innerHTML = ''; $('summary').textContent = ''; return;
+    }
+    info.innerHTML = '<span>' + esc(dep[1]) + ' · ' + esc(dep[2] || '') + ', ' + esc(country(dep[3])) + '</span>' + atcChips(D.ctrl[S.dep]);
+    $('profileField').style.display = S.mode === 'all' ? '' : 'none';
+
+    var cands = PL.buildCandidates({
+      airports: D.airports, list: D.list, dep: S.dep, target: S.target, tol: S.tol, mode: S.mode,
+      profile: S.profile, flightsData: D.flights, liveFlights: D.live
+    });
+    cands.forEach(function (c) { c.now = atcNow(c.icao); c.arrP = arrivalP(c); });
+    var total = cands.length;
+    var nowCount = cands.filter(function (c) { return c.now; }).length;
+    if (S.onlyNow) cands = cands.filter(function (c) { return c.now; });
+    if (S.onlyLikely) cands = cands.filter(function (c) { return c.arrP != null && c.arrP >= 0.5; });
+    cands.sort(function (a, b) {
+      return (b.now - a.now) || ((b.arrP == null ? -1 : b.arrP) - (a.arrP == null ? -1 : a.arrP)) ||
+        (Math.abs(a.minutes - S.target) - Math.abs(b.minutes - S.target));
+    });
+
+    var lo = PL.fmtDur(Math.max(0, S.target - S.tol)), hi = PL.fmtDur(S.target + S.tol);
+    $('summary').innerHTML = '<b>' + total + '</b> destinations with flight time ' + lo + '–' + hi + ' · <b>' + nowCount + '</b> with ATC now' +
+      (cands.length !== total ? ' · after filters <b>' + cands.length + '</b>' : '');
+
+    var res = $('results');
+    if (!cands.length) {
+      var hint = (S.mode === 'real' && !total)
+        ? 'No real routes or VATSIM flight plans from this airport in that time range.<br><button id="goAll" class="btn" type="button">Show all airports</button>'
+        : 'No destination matches the current filters. Try changing the flight time or the deviation.';
+      res.innerHTML = '<div class="empty">' + hint + '</div>';
+    } else {
+      res.innerHTML = cands.slice(0, S.shown).map(cardHtml).join('') +
+        (cands.length > S.shown ? '<div class="more"><button id="more" class="btn" type="button">Show more (' + (cands.length - S.shown) + ')</button></div>' : '');
+    }
+    renderBanners();
+    renderFoot();
+  }
+
+  function renderBanners() {
+    var b = [];
+    if (D.feed.ok === false) b.push('Could not load live VATSIM data. History and estimates still work, but the "online now" information is unavailable.');
+    if (!D.stats) b.push('No ATC history yet. Start the GitHub Actions collection (see README) and it will appear here.');
+    if (!D.flights && S.mode === 'real') b.push('Real flight data (OpenSky) is not set up. Only flights currently filed on VATSIM are shown.');
+    $('banners').innerHTML = b.map(function (t) { return '<div class="banner">' + esc(t) + '</div>'; }).join('');
+  }
+
+  function renderFoot() {
+    var f = [];
+    if (D.stats) {
+      var total = D.stats.samples.reduce(function (a, b) { return a + b; }, 0);
+      var days = Math.max(1, Math.round((Date.now() - new Date(D.stats.since)) / 864e5));
+      f.push('ATC history: ' + total.toLocaleString('en') + ' samples over ' + days + ' days since ' + new Date(D.stats.since).toLocaleDateString('en') + '. A sample is taken about every 15 minutes. ATC here means airport positions DEL, GND, TWR, APP and DEP; CTR is not counted.');
+    }
+    if (D.flights) f.push('Real flights: ' + D.flights.days + ' days of ADS-B data (OpenSky), updated ' + new Date(D.flights.generated).toLocaleDateString('en') + '. Flight time is time in the air, not scheduled block time.');
+    f.push('Times are in your local time (' + tzLabel() + '). Live ATC and VATSIM flights refresh every minute.');
+    $('foot').innerHTML = f.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
+  }
+
+  /* ---------- start ---------- */
+
+  function boot() {
+    wire(); renderLive();
+    var base = dataBase();
+    var rel = function (n) { return 'data/' + n; };
+    Promise.all([
+      getJson([rel('airports.json')]),
+      getJson([rel('airlines.json')]),
+      getJson((base ? [base + 'atc-stats.json'] : []).concat([rel('atc-stats.json')])),
+      getJson((base ? [base + 'flights.json'] : []).concat([rel('flights.json')]))
+    ]).then(function (r) {
+      if (!r[0]) { $('summary').textContent = 'Could not load the airport database.'; return; }
+      D.list = r[0].a;
+      D.list.forEach(function (a) { D.airports.set(a[0], a); });
+      D.airlines = r[1] || {};
+      D.stats = r[2]; D.flights = r[3];
+      D.ready = true;
+      render();
+      return loadFeed();
+    });
+    setInterval(function () { if (document.visibilityState === 'visible') loadFeed(); }, 60000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && D.feed.at && Date.now() - D.feed.at > 30000) loadFeed();
+    });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
